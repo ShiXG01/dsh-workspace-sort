@@ -474,6 +474,8 @@ test('the row menu stays inside the viewport near an edge', () => {
     fakeSorter(),
   )
   const menu = document.body.querySelector('[data-dsh-ws-sort][role="menu"]')
+  assert.ok(menu.hasAttribute('data-menu-material'))
+  assert.ok(menu.classList.contains('dsh-ws-surface'))
   const left = Number.parseFloat(String(menu.style.left))
   const top = Number.parseFloat(String(menu.style.top))
   assert.ok(left >= 8 && left <= 1280, `left ${left} must be clamped`)
@@ -867,6 +869,8 @@ test('the panel renders mode options and sort-now button without workspace list 
   assert.ok(panel !== null && panel !== undefined, 'the panel must be open')
   // Workspace rows are intentionally excluded from the footer panel to keep it concise.
   assert.equal(panel.querySelectorAll('[data-dsh-ws-panel-row]').length, 0)
+  assert.equal(panel.getAttribute('aria-label'), '工作区排序')
+  assert.equal(panel.textContent.split('工作区排序').length - 1, 1)
   assert.ok(panel.textContent.includes('工作区排序方式'))
   assert.ok(panel.textContent.includes('手动排序'))
   assert.ok(panel.textContent.includes('最近更新'))
@@ -886,7 +890,7 @@ test('the panel marks the active sort mode, switches it, and closes immediately 
   const manual = buttons.find((button) => button.textContent === '手动排序')
   const updated = buttons.find((button) => button.textContent === '最近更新')
   assert.ok(manual !== undefined && updated !== undefined)
-  assert.equal(manual.getAttribute('aria-pressed'), 'false')
+  assert.equal(manual.getAttribute('aria-pressed'), 'true')
   assert.equal(updated.getAttribute('aria-pressed'), 'false')
 
   click(updated)
@@ -943,7 +947,7 @@ test('closing the panel clears its listeners so they cannot leak', () => {
 test('the panel copy follows the interface language', () => {
   const en = load({ groupBy: 'workspace', language: 'en-US' })
   en.api.openPanel(panelSorter({ rows: [] }))
-  assert.ok(en.api.getPanel().textContent.includes('Workspace order'))
+  assert.equal(en.api.getPanel().textContent.split('Workspace order').length - 1, 1)
   assert.ok(en.api.getPanel().textContent.includes('Manual order'))
   assert.ok(en.api.getPanel().textContent.includes('Most recent'))
   en.api.closePanel()

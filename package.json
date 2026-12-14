@@ -1,7 +1,7 @@
 {
   "name": "dsh-workspace-sort",
-  "version": "0.1.2",
-  "description": "Sort DSH workspaces by their most recent conversation, with workspace pinning.",
+  "version": "0.2.1",
+  "description": "Sort, pin and search DSH workspaces and browse their conversations.",
   "type": "module",
   "main": "lib/index.js",
   "repository": {
@@ -36,7 +36,11 @@
       "inject": []
     }
   },
+  "devDependencies": {
+    "jsdom": "25.0.1"
+  },
   "scripts": {
+    "test:search": "node build.cjs && node --test test/search.test.cjs test/search-ui.test.cjs",
     "build": "node build.cjs",
     "test": "node build.cjs && node test/order.test.cjs && node test/menu.test.cjs && node test/controller.test.cjs && node test/ui.test.cjs && node test/host.test.cjs && node test/artifacts.cjs"
   },

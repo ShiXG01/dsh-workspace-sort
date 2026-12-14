@@ -57,6 +57,8 @@ function buildBody() {
   return [
     block('lib/order.cjs (shared pure ordering logic)', readFileSync(ORDER_PATH, 'utf8')),
     block('lib/menu.cjs (shared pure UI decisions)', readFileSync(MENU_PATH, 'utf8')),
+    block('lib/search.cjs (read-only workspace projection)', readFileSync(join(ROOT, 'lib', 'search.cjs'), 'utf8')),
+    block('lib/search-ui.cjs (sidebar search)', readFileSync(join(ROOT, 'lib', 'search-ui.cjs'), 'utf8')),
     block('lib/client.src.js (browser half)', readFileSync(CLIENT_SRC_PATH, 'utf8')),
   ].join('\n\n')
 }
@@ -80,7 +82,9 @@ function buildBundle() {
   ].join('\n')
 }
 
-const bundle = buildBundle()
+// Keep the generated file in the checkout's line-ending style, including blank lines.
+const eol = readFileSync(CLIENT_SRC_PATH, 'utf8').includes('\r\n') ? '\r\n' : '\n'
+const bundle = buildBundle().replace(/\r?\n/g, eol)
 
 // Compile before writing: a syntax error must fail the build, not the browser.
 new vm.Script(bundle, { filename: OUTPUT_PATH })
