@@ -1,6 +1,6 @@
 {
   "name": "dsh-workspace-sort",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Sort, pin and search DSH workspaces and browse their conversations.",
   "type": "module",
   "main": "lib/index.js",

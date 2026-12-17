@@ -17,7 +17,7 @@ function source(state) {
   }
 }
 
-async function setup(t, { mode, noStore = false, english = false } = {}) {
+async function setup(t, { mode, noStore = false, english = false, createAccess = true } = {}) {
   const { window } = new JSDOM(`<main>
     <div data-sidebar-workspace-header><div><input type="text" tabindex="-1"><button>×</button></div></div>
     <div data-sidebar-list-area><div id="original">Original list</div></div>
@@ -26,7 +26,23 @@ async function setup(t, { mode, noStore = false, english = false } = {}) {
   const $ = selector => document.querySelector(selector)
   const all = selector => [...document.querySelectorAll(selector)]
   const native = $('input')
-  const transfers = [], calls = [], moves = [], opened = [], disposers = []
+  const transfers = [], calls = [], moves = [], opened = [], started = [], disposers = []
+  let createAllowed = createAccess
+  const accessListeners = new Set()
+  const whenAccess = (workspaceId, action, callback) => {
+    assert.equal(action, 'session/create')
+    let stop
+    const reconcile = () => {
+      if (createAllowed && stop === undefined) stop = callback()
+      else if (!createAllowed && stop !== undefined) { const dispose = stop; stop = undefined; dispose() }
+    }
+    accessListeners.add(reconcile)
+    reconcile()
+    return () => {
+      accessListeners.delete(reconcile)
+      if (stop !== undefined) { const dispose = stop; stop = undefined; dispose() }
+    }
+  }
   native.oninput = () => transfers.push(native.value)
   native.nextElementSibling.onclick = () => { native.tabIndex = -1; native.value = '' }
   const sessions = source({ byId: {
@@ -46,7 +62,12 @@ async function setup(t, { mode, noStore = false, english = false } = {}) {
     inject: (keys, fn) => fn(ctx),
     effect(fn) { disposers.push(fn()) },
     sessions: { list: sessions }, workspaces: { list: workspaces, insertBefore: async (...args) => moves.push(args) },
-    locale: { bind: () => key => key }, uiWorkspace: { openSession: id => opened.push(id) },
+    locale: { bind: () => key => key },
+    uiWorkspace: {
+      openSession: id => opened.push(id),
+      startSession: id => started.push(id),
+      whenAccess,
+    },
     slots: {
       inject: (_, fn) => fn(), register: () => {},
       entries: key => key === 'sidebar.workspaces' && !noStore ? [{ store: { create: () => view } }] : [],
@@ -77,7 +98,14 @@ async function setup(t, { mode, noStore = false, english = false } = {}) {
     el.value = text
     el.dispatchEvent(new window.Event('input', { bubbles: true }))
   }
-  return { api, $, all, native, type, opened, calls, moves, transfers, view, workspaces, window, dispose }
+  const setCreateAccess = value => {
+    createAllowed = value
+    for (const reconcile of [...accessListeners]) reconcile()
+  }
+  return {
+    api, $, all, native, type, opened, started, calls, moves, transfers, view, workspaces, window, dispose,
+    setCreateAccess,
+  }
 }
 
 test('typing and switching never reorder; preserve keywords, grouping, and native list', async t => {
@@ -137,6 +165,33 @@ test('pin acts on the full registry; live filter, selection and Escape clean up'
   await flush()
   assert.equal(view.listeners.size, 0)
   assert.equal($('[data-dws-hidden]'), null)
+})
+
+test('searched workspaces offer New Session under the workspace create grant', async t => {
+  const { $, all, type, started, native, setCreateAccess } = await setup(t, { mode: 'workspace' })
+  type('deep')
+  const buttons = () => all('.dws-new')
+  assert.deepEqual(buttons().map(button => button.closest('details').dataset.workspace), ['ds', 'api'])
+  assert.equal(buttons()[0].title, '新会话')
+  assert.equal(buttons()[0].getAttribute('aria-label'), '在“DeepSeek”中新建会话')
+  assert.ok(buttons()[0].querySelector('svg path'))
+  setCreateAccess(false)
+  await flush()
+  assert.equal(buttons().length, 0)
+  setCreateAccess(true)
+  await flush()
+  assert.equal(buttons().length, 2)
+  buttons()[0].click()
+  await flush()
+  assert.deepEqual(started, ['ds'])
+  assert.equal($('.dws-results'), null)
+  assert.equal($('.dws-modes'), null)
+  native.tabIndex = 0
+  await flush()
+  type('api')
+  buttons()[0].click()
+  await flush()
+  assert.deepEqual(started, ['ds', 'api'])
 })
 
 test('footer uses DSH menu material, one visible label and right-side state indicators', async t => {
